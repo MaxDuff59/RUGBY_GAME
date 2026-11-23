@@ -16,7 +16,9 @@ from tests import conftest
 
 def sign_up(email: str) -> TestClient:
     client = TestClient(app)
-    created = client.post("/auth/register", json={"email": email, "password": "ballon-ovale"})
+    created = client.post(
+        "/auth/register", json={"email": email, "password": "ballon-ovale", "mail_consent": True}
+    )
     assert created.status_code == 201, created.text
     return client
 
@@ -202,7 +204,10 @@ def test_unreachable_catalog_says_so(world, monkeypatch):
     monkeypatch.setattr(catalog, "leagues", unreachable)
     monkeypatch.setenv("RUGBY_CATALOG_DB_URL", "postgresql://127.0.0.1:5433/railway")
     client = TestClient(app)
-    client.post("/auth/register", json={"email": "max@example.com", "password": "ballon-ovale"})
+    client.post(
+        "/auth/register",
+        json={"email": "max@example.com", "password": "ballon-ovale", "mail_consent": True},
+    )
     refused = client.post("/saves/1/new")
     assert refused.status_code == 503 and "tunnel" in refused.json()["detail"]
     assert not database.slot_exists(client.get("/auth/me").json()["id"], 1)

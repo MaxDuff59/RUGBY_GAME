@@ -2155,6 +2155,22 @@ select.tactics__select {
   color: inherit;
 }
 
+.login__consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.login__consent input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 .login__legal-links {
   margin-top: -4px;
 }

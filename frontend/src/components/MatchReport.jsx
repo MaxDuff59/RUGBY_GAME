@@ -109,7 +109,7 @@ export default function MatchReport({ summary, myClubId, onClose }) {
   );
 }
 
-function TeamName({ club, mine, away = false }) {
+export function TeamName({ club, mine, away = false }) {
   return (
     <span className={`match-report__team${away ? " match-report__team--away" : ""}${mine ? " match-report__team--mine" : ""}`}>
       <ClubCrest name={club.name} size={40} />
@@ -138,82 +138,110 @@ const TEAM_ROWS = [
   { key: "cards", label: "Cartons", lowerIsBetter: true },
 ];
 
-function Overview({ data, summary, myClubId }) {
+// Les morceaux de la fiche (onglet « Le match »), exportés aussi pour les captures d'écran
+// des mails de pronostic (components/MatchShots.jsx).
+const playerNames = (data) => Object.fromEntries(data.players.map((p) => [p.id, p.name]));
+const clubOf = (summary) => (clubId) => (clubId === summary.home.id ? summary.home : summary.away);
+
+export function MatchMomentum({ data, summary, myClubId }) {
+  if (data.momentum.length === 0) return null;
+  const names = playerNames(data);
+  return (
+    <div className="match-report__momentum">
+      <Momentum
+        bars={data.momentum}
+        slots={Math.max(80, data.momentum.length)}
+        home={summary.home}
+        away={summary.away}
+        myId={myClubId}
+        finished
+        events={data.events}
+        nameOf={(e) => names[e.type === "substitution" ? e.other_player_id : e.player_id]}
+      />
+    </div>
+  );
+}
+
+export function MatchDuel({ data, summary, myClubId }) {
   const home = totals(data, summary.home.id);
   const away = totals(data, summary.away.id);
   // Touches gagnées : celles prises sur son lancer et celles volées à l'adversaire.
   home.lineouts = home.lineouts_won + home.lineout_steals;
   away.lineouts = away.lineouts_won + away.lineout_steals;
-  const names = Object.fromEntries(data.players.map((p) => [p.id, p.name]));
-  const best = data.players.reduce((top, p) => (top === null || p.stats.rating > top.stats.rating ? p : top), null);
-  const events = data.events.filter((e) => SHOWN_EVENTS.has(e.type));
-  const club = (clubId) => (clubId === summary.home.id ? summary.home : summary.away);
+  return (
+    <section className="match-report__duel" aria-label="Face à face">
+      {TEAM_ROWS.map(({ key, label, lowerIsBetter }) => {
+        const [h, a] = [home[key], away[key]];
+        const total = h + a || 1;
+        const leader = h === a ? null : (h > a) !== Boolean(lowerIsBetter) ? "home" : "away";
+        return (
+          <div key={key} className="duel">
+            <span className={`duel__value num${leader === "home" ? " duel__value--lead" : ""}`}>{h}</span>
+            <span className="duel__label">{label}</span>
+            <span className={`duel__value num${leader === "away" ? " duel__value--lead" : ""}`}>{a}</span>
+            <span className="duel__bar" aria-hidden="true">
+              <span
+                className={`duel__half duel__half--home${summary.home.id === myClubId ? " duel__half--mine" : ""}`}
+                style={{ width: `${(100 * h) / total}%` }}
+              />
+              <span
+                className={`duel__half duel__half--away${summary.away.id === myClubId ? " duel__half--mine" : ""}`}
+                style={{ width: `${(100 * a) / total}%` }}
+              />
+            </span>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
 
+export function BestPlayer({ data, summary }) {
+  const best = data.players.reduce((top, p) => (top === null || p.stats.rating > top.stats.rating ? p : top), null);
+  if (!best) return null;
+  return (
+    <div className="match-report__best">
+      <p className="eyebrow">Homme du match</p>
+      <p className="match-report__best-name">
+        <ClubCrest name={clubOf(summary)(best.club_id).name} size={22} />
+        <Link to={`/joueurs/${best.id}`}>{best.name ?? "Ancien joueur"}</Link>
+        <span className="num match-report__rating">{formatNote(best.stats.rating)}</span>
+      </p>
+      <p className="muted match-report__best-line">{highlights(best.stats)}</p>
+    </div>
+  );
+}
+
+export function MatchEvents({ data, summary }) {
+  const names = playerNames(data);
+  const club = clubOf(summary);
+  return (
+    <ul className="match-report__events">
+      {data.events
+        .filter((e) => SHOWN_EVENTS.has(e.type))
+        .map((event, index) => (
+          <li key={index} className={event.club_id === summary.away.id ? "match-report__event--away" : undefined}>
+            <span className="num muted">{event.minute}'</span>
+            <ClubCrest name={club(event.club_id).name} size={16} />
+            <span>
+              {EVENTS[event.type]}
+              {event.player_id && <span className="muted"> · {names[event.player_id] ?? "—"}</span>}
+            </span>
+          </li>
+        ))}
+    </ul>
+  );
+}
+
+function Overview({ data, summary, myClubId }) {
   return (
     <div className="match-report__overview">
-      {data.momentum.length > 0 && (
-        <div className="match-report__momentum">
-          <Momentum
-            bars={data.momentum}
-            slots={Math.max(80, data.momentum.length)}
-            home={summary.home}
-            away={summary.away}
-            myId={myClubId}
-            finished
-            events={data.events}
-            nameOf={(e) => names[e.type === "substitution" ? e.other_player_id : e.player_id]}
-          />
-        </div>
-      )}
-      <section className="match-report__duel" aria-label="Face à face">
-        {TEAM_ROWS.map(({ key, label, lowerIsBetter }) => {
-          const [h, a] = [home[key], away[key]];
-          const total = h + a || 1;
-          const leader = h === a ? null : (h > a) !== Boolean(lowerIsBetter) ? "home" : "away";
-          return (
-            <div key={key} className="duel">
-              <span className={`duel__value num${leader === "home" ? " duel__value--lead" : ""}`}>{h}</span>
-              <span className="duel__label">{label}</span>
-              <span className={`duel__value num${leader === "away" ? " duel__value--lead" : ""}`}>{a}</span>
-              <span className="duel__bar" aria-hidden="true">
-                <span
-                  className={`duel__half duel__half--home${summary.home.id === myClubId ? " duel__half--mine" : ""}`}
-                  style={{ width: `${(100 * h) / total}%` }}
-                />
-                <span
-                  className={`duel__half duel__half--away${summary.away.id === myClubId ? " duel__half--mine" : ""}`}
-                  style={{ width: `${(100 * a) / total}%` }}
-                />
-              </span>
-            </div>
-          );
-        })}
-      </section>
+      <MatchMomentum data={data} summary={summary} myClubId={myClubId} />
+      <MatchDuel data={data} summary={summary} myClubId={myClubId} />
       <section className="match-report__side">
-        {best && (
-          <div className="match-report__best">
-            <p className="eyebrow">Homme du match</p>
-            <p className="match-report__best-name">
-              <ClubCrest name={club(best.club_id).name} size={22} />
-              <Link to={`/joueurs/${best.id}`}>{best.name ?? "Ancien joueur"}</Link>
-              <span className="num match-report__rating">{formatNote(best.stats.rating)}</span>
-            </p>
-            <p className="muted match-report__best-line">{highlights(best.stats)}</p>
-          </div>
-        )}
+        <BestPlayer data={data} summary={summary} />
         <p className="eyebrow">Faits de jeu</p>
-        <ul className="match-report__events">
-          {events.map((event, index) => (
-            <li key={index} className={event.club_id === summary.away.id ? "match-report__event--away" : undefined}>
-              <span className="num muted">{event.minute}'</span>
-              <ClubCrest name={club(event.club_id).name} size={16} />
-              <span>
-                {EVENTS[event.type]}
-                {event.player_id && <span className="muted"> · {names[event.player_id] ?? "—"}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <MatchEvents data={data} summary={summary} />
       </section>
     </div>
   );
@@ -227,7 +255,7 @@ function highlights(stats) {
   return picks.map(({ key, label, one }) => `${stats[key]} ${stats[key] === 1 ? one : label.toLowerCase()}`).join(" · ");
 }
 
-function PlayerTable({ players, onLeave }) {
+export function PlayerTable({ players, onLeave }) {
   const rows = useMemo(
     () => players.map((p) => ({ ...p, ...p.stats, order: p.number ?? 100 - p.stats.minutes })),
     [players],

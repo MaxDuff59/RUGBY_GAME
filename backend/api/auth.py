@@ -51,6 +51,11 @@ class Credentials(BaseModel):
     password: str = Field(max_length=200)
 
 
+class Registration(Credentials):
+    # Case « J'accepte de recevoir les mails du jeu » : sans elle, pas de compte.
+    mail_consent: bool = False
+
+
 class UserOut(BaseModel):
     id: int
     email: str
@@ -131,7 +136,7 @@ def _throttle(request: Request) -> None:
 
 
 @router.post("/register", response_model=UserOut, status_code=201)
-def register(credentials: Credentials, request: Request, response: Response) -> UserOut:
+def register(credentials: Registration, request: Request, response: Response) -> UserOut:
     """Crée un compte et ouvre la session. Depuis une session d'invité, c'est son compte
     qui devient un vrai compte, avec sa partie."""
     _throttle(request)
@@ -141,6 +146,7 @@ def register(credentials: Credentials, request: Request, response: Response) -> 
             credentials.email,
             credentials.password,
             guest_id=current.id if current is not None and current.guest else None,
+            mail_consent=credentials.mail_consent,
         )
     except AccountError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error

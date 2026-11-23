@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import OperationalError
 
-from api import auth, billing
+from api import auth, billing, daily_mails
 from api.routers import (
     academy,
     admin,
@@ -42,6 +42,7 @@ from api.routers import (
     leagues,
     live,
     mailing,
+    mails_auto,
     matches,
     medical,
     photos,
@@ -125,6 +126,13 @@ app.include_router(admin_players.router)
 app.include_router(admin_nations.router)
 app.include_router(mailing.router)
 app.include_router(mailing.public)
+app.include_router(mails_auto.router)
+app.include_router(mails_auto.public)
+
+# Mails automatiques (api/daily_mails.py) : leur fil part avec le processus, qu'il serve
+# `app` ou `site` (une sous-application montée ne reçoit pas les événements de démarrage).
+# Sans RUGBY_DAILY_MAILS=1, rien ne part.
+daily_mails.start()
 
 
 def make_site(api: FastAPI, static_dir: Path) -> FastAPI:

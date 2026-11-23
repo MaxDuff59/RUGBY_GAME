@@ -100,6 +100,9 @@ class UserRow(AccountsBase):
     # du lien « se désinscrire » (tirée au premier envoi).
     mail_opt_out_at: Mapped[datetime.datetime | None] = mapped_column(DateTime)
     mail_token: Mapped[str | None] = mapped_column(String(64))
+    # Accord donné à l'inscription pour recevoir les mails du jeu (None : comptes créés
+    # avant la case à cocher, et invités).
+    mail_consent_at: Mapped[datetime.datetime | None] = mapped_column(DateTime)
 
 
 class SessionRow(AccountsBase):
@@ -181,6 +184,7 @@ _NEW_COLUMNS = {
     "mail_token": "VARCHAR(64)",
     "premium_until": "TIMESTAMP",
     "stripe_customer": "VARCHAR(255)",
+    "mail_consent_at": "TIMESTAMP",
 }
 
 
@@ -290,10 +294,15 @@ def _user(row: UserRow) -> User:
     )
 
 
-def register(email: str, password: str, guest_id: int | None = None) -> User:
-    """Crée un compte (AccountError si l'adresse est prise ou le mot de passe trop court).
-    Avec `guest_id`, le compte de cet invité devient un vrai compte : sa partie le suit."""
+def register(
+    email: str, password: str, guest_id: int | None = None, mail_consent: bool = False
+) -> User:
+    """Crée un compte (AccountError si l'adresse est prise, le mot de passe trop court, ou
+    les mails du jeu refusés). Avec `guest_id`, le compte de cet invité devient un vrai
+    compte : sa partie le suit."""
     email = normalize_email(email)
+    if not mail_consent:
+        raise AccountError("Accepte de recevoir les mails du jeu pour créer ton compte")
     if len(password) < PASSWORD_MIN_LENGTH:
         raise AccountError(f"Mot de passe trop court ({PASSWORD_MIN_LENGTH} caractères minimum)")
     with _session() as session:
@@ -305,6 +314,7 @@ def register(email: str, password: str, guest_id: int | None = None) -> User:
         else:
             row = UserRow(email=email, password_hash=hash_password(password), created_at=_now())
             session.add(row)
+        row.mail_consent_at, row.mail_opt_out_at = _now(), None
         session.commit()
         return _user(row)
 

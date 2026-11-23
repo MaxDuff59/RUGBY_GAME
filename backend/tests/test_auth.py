@@ -21,7 +21,8 @@ def client(world) -> TestClient:
 def test_register_then_login(client):
     assert client.get("/auth/me").status_code == 401
     created = client.post(
-        "/auth/register", json={"email": " Maxence@Example.com ", "password": "ballon-ovale"}
+        "/auth/register",
+        json={"email": " Maxence@Example.com ", "password": "ballon-ovale", "mail_consent": True},
     )
     assert created.status_code == 201
     assert created.json() == {
@@ -54,7 +55,9 @@ def test_register_then_login(client):
 
 def test_register_refuses_bad_input(client):
     def register(email, password):
-        return client.post("/auth/register", json={"email": email, "password": password})
+        return client.post(
+            "/auth/register", json={"email": email, "password": password, "mail_consent": True}
+        )
 
     assert register("pas-une-adresse", "ballon-ovale").status_code == 400
     assert register("maxence@example.com", "court").json()["detail"].startswith("Mot de passe")
@@ -63,8 +66,31 @@ def test_register_refuses_bad_input(client):
     assert taken.status_code == 400 and "existe déjà" in taken.json()["detail"]
 
 
+def test_register_requires_mail_consent_and_records_it(client):
+    refused = client.post(
+        "/auth/register", json={"email": "maxence@example.com", "password": "ballon-ovale"}
+    )
+    assert refused.status_code == 400 and "mails" in refused.json()["detail"]
+    assert client.get("/auth/me").status_code == 401
+
+    # Un invité qui crée son compte donne son accord comme les autres.
+    assert client.post("/auth/guest").status_code == 201
+    created = client.post(
+        "/auth/register",
+        json={"email": "maxence@example.com", "password": "ballon-ovale", "mail_consent": True},
+    )
+    assert created.status_code == 201
+    with accounts._session() as session:
+        row = session.get(accounts.UserRow, created.json()["id"])
+        assert row.mail_consent_at is not None and row.mail_opt_out_at is None
+        assert not row.guest
+
+
 def test_login_refuses_wrong_password_without_telling_which(client):
-    client.post("/auth/register", json={"email": "maxence@example.com", "password": "ballon-ovale"})
+    client.post(
+        "/auth/register",
+        json={"email": "maxence@example.com", "password": "ballon-ovale", "mail_consent": True},
+    )
     client.post("/auth/logout")
     wrong = client.post(
         "/auth/login", json={"email": "maxence@example.com", "password": "nope-nope"}
@@ -118,7 +144,8 @@ def test_guest_who_registers_keeps_their_save(client):
     client.post("/saves/1/new")
 
     created = client.post(
-        "/auth/register", json={"email": "maxence@example.com", "password": "ballon-ovale"}
+        "/auth/register",
+        json={"email": "maxence@example.com", "password": "ballon-ovale", "mail_consent": True},
     )
     assert created.status_code == 201
     assert created.json()["id"] == guest_id and created.json()["guest"] is False

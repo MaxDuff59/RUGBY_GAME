@@ -6,6 +6,7 @@ import { adminApi } from "../adminApi.js";
 import { byLeague, formatDay } from "../adminFormat.js";
 import AdminAccounts, { PlanBadge } from "../components/AdminAccounts.jsx";
 import AdminClubs from "../components/AdminClubs.jsx";
+import AdminDailyMails from "../components/AdminDailyMails.jsx";
 import AdminLeagues from "../components/AdminLeagues.jsx";
 import AdminMailing from "../components/AdminMailing.jsx";
 import AdminNations from "../components/AdminNations.jsx";
@@ -15,8 +16,8 @@ import { useApi } from "../hooks/useApi.js";
 
 // Backoffice (/backoffice) : vue d'ensemble, comptes et formule, clubs (fiche, championnat,
 // couleurs, blason, effectif ; création), joueurs (fiche, club, photo, notes ; création,
-// suppression), sélections (groupe et XV), championnats (création, archivage) et relances par
-// mail des comptes sans jeu complet. Réservé au compte de l'administrateur
+// suppression), sélections (groupe et XV), championnats (création, archivage), relances par
+// mail des comptes sans jeu complet, et mails automatiques (tous les deux jours). Réservé au compte de l'administrateur
 // (l'API répond 403 aux autres).
 const TABS = [
   { key: "overview", label: "Vue d'ensemble" },
@@ -26,6 +27,7 @@ const TABS = [
   { key: "nations", label: "Sélections" },
   { key: "leagues", label: "Championnats" },
   { key: "mailing", label: "Relances" },
+  { key: "daily", label: "Mails auto" },
 ];
 
 export default function Admin() {
@@ -80,6 +82,7 @@ export default function Admin() {
         {tab === "nations" && <AdminNations />}
         {tab === "leagues" && <AdminLeagues />}
         {tab === "mailing" && <AdminMailing />}
+        {tab === "daily" && <AdminDailyMails />}
       </div>
     </div>
   );

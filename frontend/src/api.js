@@ -42,7 +42,9 @@ const del = (path) => request(path, { method: "DELETE" });
 export const api = {
   // Compte (cookie de session posé par l'API)
   me: () => request("/auth/me"),
-  register: (email, password) => post("/auth/register", { email, password }),
+  // `mailConsent` : la case « recevoir les mails du jeu », sans laquelle pas de compte.
+  register: (email, password, mailConsent) =>
+    post("/auth/register", { email, password, mail_consent: mailConsent }),
   login: (email, password) => post("/auth/login", { email, password }),
   logout: () => post("/auth/logout"),
   // Jouer sans compte : un invité, retrouvé par son seul cookie.

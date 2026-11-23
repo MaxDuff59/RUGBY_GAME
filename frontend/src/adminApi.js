@@ -46,6 +46,17 @@ export const adminApi = {
   mailSend: (message, userIds) =>
     request("/backoffice/relances/envoi", { method: "POST", body: { ...message, user_ids: userIds } }),
 
+  // Mails automatiques (tous les deux jours) : `kind` = pronostic, carriere ou relance.
+  dailyMails: () => request("/backoffice/mails-auto"),
+  dailyPreview: (kind) => request("/backoffice/mails-auto/apercu", { method: "POST", body: { kind } }),
+  dailyTest: (kind) => request("/backoffice/mails-auto/test", { method: "POST", body: { kind } }),
+  dailyRun: () => request("/backoffice/mails-auto/lancer", { method: "POST" }),
+  addFixture: (fixture) => request("/backoffice/mails-auto/affiches", { method: "POST", body: fixture }),
+  fixtureSheet: (id) => request(`/backoffice/mails-auto/affiches/${id}/fiche`),
+  // `shots` : [{ kind, png }], le PNG en base64.
+  saveShots: (id, shots) => put(`/backoffice/mails-auto/affiches/${id}/captures`, { shots }),
+  deleteFixture: (id) => request(`/backoffice/mails-auto/affiches/${id}`, { method: "DELETE", empty: true }),
+
   clubs: () => request("/backoffice/clubs"),
   createClub: (form) => request("/backoffice/clubs", { method: "POST", body: form }),
   club: (name) => request(club(name)),

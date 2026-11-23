@@ -21,7 +21,9 @@ MESSAGE = {
 
 def sign_up(email: str) -> TestClient:
     client = TestClient(app)
-    created = client.post("/auth/register", json={"email": email, "password": "ballon-ovale"})
+    created = client.post(
+        "/auth/register", json={"email": email, "password": "ballon-ovale", "mail_consent": True}
+    )
     assert created.status_code == 201, created.text
     return client
 

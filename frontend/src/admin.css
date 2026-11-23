@@ -819,6 +819,141 @@ select.admin__cell {
   font-size: 13px;
 }
 
+/* --- Mails automatiques ----------------------------------------------------- */
+
+.admin__daily-checks {
+  list-style: none;
+  margin: 0;
+  padding: 4px 20px 12px;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.admin__daily-checks li {
+  display: grid;
+  grid-template-columns: 10px 96px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+}
+
+.admin__daily-checks .muted {
+  overflow-wrap: anywhere;
+}
+
+.admin__daily-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2f7d4a;
+}
+
+.admin__daily-off .admin__daily-dot {
+  background: var(--accent);
+}
+
+.admin__daily-line {
+  margin: 0 20px 10px;
+  font-size: 13px;
+}
+
+.admin__mail-history .admin__daily-line {
+  margin: -4px 0 12px;
+}
+
+.admin__daily-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+  margin-bottom: 14px;
+}
+
+.admin__daily-form .button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+/* Captures d'écran d'une affiche simulée (components/MatchShots.jsx) : dessinées hors de
+   l'écran, à largeur fixe, comme une carte de la fiche de match. */
+.match-shots {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  pointer-events: none;
+}
+
+.match-shot {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 28px 30px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.match-shot .eyebrow,
+.match-shot__eyebrow {
+  margin: 0;
+}
+
+.match-shot__line {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.match-shot__team {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.match-shot .match-report__table {
+  overflow: visible;
+}
+
+.match-shot__teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+
+/* N°, joueur, poste, minutes et note : les statistiques restent sur la fiche du jeu. */
+.match-shot__teams th:nth-child(n + 6),
+.match-shot__teams td:nth-child(n + 6) {
+  display: none;
+}
+
+.match-shot__teams td {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  white-space: nowrap;
+}
+
+.admin__daily-shots {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.admin__daily-shots img {
+  width: 72px;
+  height: 48px;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.admin__daily-past {
+  opacity: 0.55;
+}
+
 /* Sélections */
 .admin__nation {
   flex: 1 1 0;

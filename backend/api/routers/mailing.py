@@ -201,12 +201,21 @@ def _ensure_token(row: accounts.UserRow) -> None:
         row.mail_token = secrets.token_urlsafe(24)
 
 
-def _html(paragraphs: str, cta: str, cta_url: str, unsubscribe: str) -> str:
-    blocks = "".join(
+def paragraphs_html(text: str) -> str:
+    """Les paragraphes d'un texte (séparés par une ligne vide), en HTML de mail."""
+    return "".join(
         f'<p style="margin:0 0 16px">{html.escape(block).replace(chr(10), "<br>")}</p>'
-        for block in paragraphs.split("\n\n")
+        for block in text.split("\n\n")
         if block.strip()
     )
+
+
+def _html(paragraphs: str, cta: str, cta_url: str, unsubscribe: str) -> str:
+    return frame_html(paragraphs_html(paragraphs), cta, cta_url, unsubscribe)
+
+
+def frame_html(blocks: str, cta: str, cta_url: str, unsubscribe: str) -> str:
+    """Le mail complet autour d'un contenu déjà en HTML : en-tête, bouton, désinscription."""
     button = ""
     if cta:
         button = (

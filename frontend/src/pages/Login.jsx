@@ -33,6 +33,7 @@ export default function Login() {
   const [mode, setMode] = useState("login"); // "login" | "register"
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [mailConsent, setMailConsent] = useState(false);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -49,14 +50,15 @@ export default function Login() {
   }
 
   const registering = guest || mode === "register";
-  const canSubmit = email.trim() !== "" && password.length >= (registering ? 8 : 1) && !submitting;
+  const canSubmit =
+    email.trim() !== "" && password.length >= (registering ? 8 : 1) && (!registering || mailConsent) && !submitting;
 
   async function handleSubmit(event) {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
     try {
-      await (registering ? api.register : api.login)(email.trim(), password);
+      await (registering ? api.register(email.trim(), password, mailConsent) : api.login(email.trim(), password));
       navigate("/parties", { replace: true });
     } catch (err) {
       setError(err);
@@ -133,10 +135,18 @@ export default function Login() {
             </div>
 
             {registering && (
-              <p className="muted login__legal">
-                Nous pourrons t'écrire au sujet du jeu ; chaque mail porte un lien pour ne plus en recevoir. Tes
-                données : <Link to="/confidentialite">confidentialité</Link>.
-              </p>
+              <label className="login__consent">
+                <input
+                  type="checkbox"
+                  checked={mailConsent}
+                  onChange={(event) => setMailConsent(event.target.checked)}
+                  required
+                />
+                <span className="muted login__legal">
+                  J'accepte de recevoir les mails du jeu (nouvelles de mon club, rappels). Chaque mail porte un lien
+                  pour ne plus en recevoir. Mes données : <Link to="/confidentialite">confidentialité</Link>.
+                </span>
+              </label>
             )}
             {error && <p className="status--error login__error">{error.message}</p>}
 
