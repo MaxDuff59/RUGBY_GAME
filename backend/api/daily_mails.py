@@ -562,18 +562,18 @@ def to_mail(message: Message, recipient: accounts.UserRow, site: str) -> mailer.
 
 
 def _audience(session: Session) -> list[accounts.UserRow]:
-    """Les comptes qui reçoivent ce circuit : ni invités ni désinscrits."""
-    return list(
-        session.scalars(
-            select(accounts.UserRow)
-            .where(
-                ~accounts.UserRow.guest,
-                accounts.UserRow.mail_opt_out_at.is_(None),
-                ~accounts.UserRow.email.endswith(f"@{accounts.GUEST_DOMAIN}"),
-            )
-            .order_by(accounts.UserRow.id)
+    """Les comptes qui reçoivent ce circuit : ni invités, ni désinscrits, ni adresses d'essai
+    (example.com… : Resend refuserait tout le paquet)."""
+    rows = session.scalars(
+        select(accounts.UserRow)
+        .where(
+            ~accounts.UserRow.guest,
+            accounts.UserRow.mail_opt_out_at.is_(None),
+            ~accounts.UserRow.email.endswith(f"@{accounts.GUEST_DOMAIN}"),
         )
+        .order_by(accounts.UserRow.id)
     )
+    return [row for row in rows if mailer.deliverable(row.email)]
 
 
 def _history(session: Session) -> dict[int, dict[str, datetime.datetime]]:

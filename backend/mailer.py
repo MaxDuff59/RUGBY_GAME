@@ -36,6 +36,26 @@ class Mail:
     headers: dict[str, str] = field(default_factory=dict)
 
 
+# Domaines réservés aux exemples et aux essais (RFC 2606) : Resend refuse tout un paquet
+# dès qu'une de ses adresses en a un. Les comptes d'essai qui en portent sont donc écartés.
+RESERVED_DOMAINS = ("example.com", "example.net", "example.org")
+RESERVED_SUFFIXES = (".example", ".invalid", ".localhost", ".local", ".test")
+
+
+def deliverable(address: str) -> bool:
+    """Une adresse à laquelle on peut écrire : pas d'un domaine réservé aux essais."""
+    _, at, domain = address.strip().lower().rpartition("@")
+    return (
+        bool(at)
+        and "." in domain
+        and not (
+            domain in RESERVED_DOMAINS
+            or domain.endswith(tuple(f".{d}" for d in RESERVED_DOMAINS))
+            or domain.endswith(RESERVED_SUFFIXES)
+        )
+    )
+
+
 def configured() -> bool:
     return bool(os.environ.get("RESEND_API_KEY") and os.environ.get("MAIL_FROM"))
 

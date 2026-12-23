@@ -42,7 +42,7 @@ def backdate(days: int = 3) -> None:
 def outbox(monkeypatch) -> list[mailer.Mail]:
     sent: list[mailer.Mail] = []
     monkeypatch.setenv("RESEND_API_KEY", "re_test")
-    monkeypatch.setenv("MAIL_FROM", "Rugby Manager <contact@example.com>")
+    monkeypatch.setenv("MAIL_FROM", "Rugby Manager <contact@exemple.fr>")
     monkeypatch.setattr(mailer, "send", lambda mails: sent.extend(mails))
     return sent
 
@@ -70,15 +70,21 @@ def test_paris_time_follows_summer_time():
 
 
 def test_every_other_day_to_accounts_that_accept(users, outbox, monkeypatch):
-    sign_up("neuf@example.com")
-    parti = sign_up("parti@example.com")
+    sign_up("neuf@exemple.fr")
+    parti = sign_up("parti@exemple.fr")
     TestClient(app).post("/auth/guest")
+    sign_up("essai@example.com")  # domaine d'essai : jamais écrit (Resend refuserait le paquet)
     backdate()
-    sign_up("ce-soir@example.com")  # inscrit le jour même : pas encore
+    sign_up("ce-soir@exemple.fr")  # inscrit le jour même : pas encore
     with daily._session() as session:
         session.execute(
             update(accounts.UserRow)
-            .where(accounts.UserRow.email == "parti@example.com")
+            .where(accounts.UserRow.email == "ce-soir@exemple.fr")
+            .values(created_at=datetime.datetime.combine(DAY, datetime.time(16, 0)))
+        )
+        session.execute(
+            update(accounts.UserRow)
+            .where(accounts.UserRow.email == "parti@exemple.fr")
             .values(mail_opt_out_at=datetime.datetime(2026, 11, 1))
         )
         session.commit()
@@ -86,7 +92,7 @@ def test_every_other_day_to_accounts_that_accept(users, outbox, monkeypatch):
 
     at(DAY, monkeypatch)
     assert daily.run(DAY, SITE) == (1, None)
-    assert [m.to for m in outbox] == ["neuf@example.com"]
+    assert [m.to for m in outbox] == ["neuf@exemple.fr"]
     mail = outbox[0]
     # Jamais joué : la relance qui l'invite à choisir son club, et le lien de désinscription.
     assert "première saison" in mail.text
@@ -101,13 +107,13 @@ def test_every_other_day_to_accounts_that_accept(users, outbox, monkeypatch):
         sent, _ = daily.run(day, SITE)
         assert sent == expected, day
         if offset == 1:
-            assert [m.to for m in outbox] == ["ce-soir@example.com"]
+            assert [m.to for m in outbox] == ["ce-soir@exemple.fr"]
         if offset == 2:
-            assert [m.to for m in outbox] == ["neuf@example.com"]
+            assert [m.to for m in outbox] == ["neuf@exemple.fr"]
 
 
 def test_pronostic_then_career_then_relance(users, outbox, monkeypatch):
-    client = sign_up("manager@example.com")
+    client = sign_up("manager@exemple.fr")
     assert client.post("/saves/1/new").status_code == 201
     club = next(c for c in client.get("/clubs").json() if c["name"] == "Capitouls de Toulouse")
     assert client.post("/career", json={"manager_name": "Max", "club_id": club["id"]}).is_success
@@ -152,7 +158,7 @@ def test_pronostic_then_career_then_relance(users, outbox, monkeypatch):
 
 
 def test_run_happens_once_a_day(users, outbox, monkeypatch):
-    sign_up("neuf@example.com")
+    sign_up("neuf@exemple.fr")
     backdate()
     monkeypatch.setenv("RUGBY_PUBLIC_URL", SITE + "/")
     monkeypatch.setattr(daily, "_now", lambda: datetime.datetime(2026, 11, 23, 16, 30))
@@ -161,7 +167,7 @@ def test_run_happens_once_a_day(users, outbox, monkeypatch):
     monkeypatch.setattr(daily, "_now", lambda: datetime.datetime(2026, 11, 23, 17, 5))
     daily.tick()
     daily.tick()
-    assert [m.to for m in outbox] == ["neuf@example.com"]
+    assert [m.to for m in outbox] == ["neuf@exemple.fr"]
     with daily._session() as session:
         run = session.get(daily.MailRunRow, DAY)
         assert run.sent == 1 and run.error is None and run.finished_at is not None
@@ -176,7 +182,7 @@ def test_scheduler_needs_the_switch(monkeypatch):
 
 
 def test_backoffice(users, outbox, monkeypatch):
-    player = sign_up("joueur@example.com")
+    player = sign_up("joueur@exemple.fr")
     assert player.get("/backoffice/mails-auto").status_code == 403
     admin = sign_up(ADMIN_EMAIL)
     monkeypatch.setattr(daily, "SIMULATIONS", 4)

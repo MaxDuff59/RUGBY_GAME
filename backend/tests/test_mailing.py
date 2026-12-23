@@ -33,7 +33,7 @@ def outbox(monkeypatch) -> list[mailer.Mail]:
     """Les mails « envoyés » : Resend n'est jamais appelé."""
     sent: list[mailer.Mail] = []
     monkeypatch.setenv("RESEND_API_KEY", "re_test")
-    monkeypatch.setenv("MAIL_FROM", "Rugby Manager <contact@example.com>")
+    monkeypatch.setenv("MAIL_FROM", "Rugby Manager <contact@exemple.fr>")
     monkeypatch.setattr(mailer, "send", lambda mails: sent.extend(mails))
     return sent
 
@@ -49,18 +49,19 @@ def segment(data: dict, key: str) -> dict:
 
 
 def test_only_admins(admin):
-    player = sign_up("joueur@example.com")
+    player = sign_up("joueur@exemple.fr")
     assert player.get("/backoffice/relances").status_code == 403
     assert TestClient(app).post("/backoffice/relances/envoi", json={}).status_code == 401
 
 
 def test_who_gets_mailed(admin, outbox):
-    sign_up("neuf@example.com")
-    sign_up("essai@example.com")
-    sign_up("bout@example.com")
-    sign_up("paye@example.com")
+    sign_up("neuf@exemple.fr")
+    sign_up("compte-de-test@example.com")  # domaine d'essai : Resend refuserait le paquet
+    sign_up("essai@exemple.fr")
+    sign_up("bout@exemple.fr")
+    sign_up("paye@exemple.fr")
     TestClient(app).post("/auth/guest")
-    essai, bout, paye = (accounts.find(f"{n}@example.com") for n in ("essai", "bout", "paye"))
+    essai, bout, paye = (accounts.find(f"{n}@exemple.fr") for n in ("essai", "bout", "paye"))
     accounts.count_season(essai.id)
     for _ in range(accounts.FREE_SEASONS):
         accounts.count_season(bout.id)
@@ -70,17 +71,17 @@ def test_who_gets_mailed(admin, outbox):
     data = admin.get("/backoffice/relances").json()
     assert not data["configured"] or data["sender"]
     emails = {s["key"]: [r["email"] for r in s["recipients"]] for s in data["segments"]}
-    # Ni l'administrateur, ni l'invité, ni le compte complet.
+    # Ni l'administrateur, ni l'invité, ni le compte complet, ni l'adresse d'essai.
     assert emails == {
-        "au-bout": ["bout@example.com"],
-        "en-cours": ["essai@example.com"],
-        "jamais-joue": ["neuf@example.com"],
+        "au-bout": ["bout@exemple.fr"],
+        "en-cours": ["essai@exemple.fr"],
+        "jamais-joue": ["neuf@exemple.fr"],
     }
 
 
 def test_send_then_rest(admin, outbox):
-    sign_up("essai@example.com")
-    user = accounts.find("essai@example.com")
+    sign_up("essai@exemple.fr")
+    user = accounts.find("essai@exemple.fr")
     accounts.count_season(user.id)
 
     sent = admin.post(
@@ -88,9 +89,9 @@ def test_send_then_rest(admin, outbox):
         json={**MESSAGE, "segment": "en-cours", "user_ids": [user.id, 999]},
         headers={"origin": "https://rugby.example"},
     ).json()
-    assert sent == {"sent": 1, "to": ["essai@example.com"], "error": None}
+    assert sent == {"sent": 1, "to": ["essai@exemple.fr"], "error": None}
     (mail,) = outbox
-    assert mail.to == "essai@example.com" and mail.subject == "Ton club t'attend"
+    assert mail.to == "essai@exemple.fr" and mail.subject == "Ton club t'attend"
     assert "Il te reste 1 saison." in mail.text and "{prix}" not in mail.text
     assert "https://rugby.example/parties" in mail.html
     assert mail.headers["List-Unsubscribe"].startswith(
@@ -110,8 +111,8 @@ def test_send_then_rest(admin, outbox):
 
 
 def test_wrong_segment_is_ignored(admin, outbox):
-    sign_up("neuf@example.com")
-    user = accounts.find("neuf@example.com")
+    sign_up("neuf@exemple.fr")
+    user = accounts.find("neuf@exemple.fr")
     sent = admin.post(
         "/backoffice/relances/envoi",
         json={**MESSAGE, "segment": "au-bout", "user_ids": [user.id]},
@@ -120,11 +121,11 @@ def test_wrong_segment_is_ignored(admin, outbox):
 
 
 def test_preview_and_test_mail(admin, outbox):
-    sign_up("neuf@example.com")
+    sign_up("neuf@exemple.fr")
     preview = admin.post(
         "/backoffice/relances/apercu", json={**MESSAGE, "segment": "jamais-joue"}
     ).json()
-    assert preview["example"] == "neuf@example.com"
+    assert preview["example"] == "neuf@exemple.fr"
     assert f"Il te reste {accounts.FREE_SEASONS} saison." in preview["html"]
 
     tested = admin.post("/backoffice/relances/test", json={**MESSAGE, "segment": "jamais-joue"})
@@ -142,8 +143,8 @@ def test_not_configured(admin, monkeypatch):
 
 
 def test_unsubscribe(admin, outbox):
-    sign_up("essai@example.com")
-    user = accounts.find("essai@example.com")
+    sign_up("essai@exemple.fr")
+    user = accounts.find("essai@exemple.fr")
     accounts.count_season(user.id)
     admin.post(
         "/backoffice/relances/envoi",
@@ -161,3 +162,10 @@ def test_unsubscribe(admin, outbox):
     data = admin.get("/backoffice/relances").json()
     assert data["opted_out"] == 1
     assert all(not s["recipients"] and not s["resting"] for s in data["segments"])
+
+
+def test_reserved_domains_are_not_deliverable():
+    assert mailer.deliverable("joueur@gmail.com")
+    assert mailer.deliverable("joueur@exemple.fr")
+    for address in ("a@example.com", "a@mail.example.org", "a@club.test", "a@invite.local", "a"):
+        assert not mailer.deliverable(address), address

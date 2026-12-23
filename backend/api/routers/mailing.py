@@ -151,7 +151,8 @@ def _last_mails(session: Session) -> dict[int, datetime.datetime]:
 
 def _contactable(session: Session) -> list[accounts.UserRow]:
     """Les comptes sans jeu complet qu'on a le droit de relancer (tous groupes confondus) :
-    un jeu complet arrivé à son terme compte comme gratuit, comme pour le jeu (accounts.py)."""
+    un jeu complet arrivé à son terme compte comme gratuit, comme pour le jeu (accounts.py).
+    Les adresses d'essai (example.com…) sont écartées : Resend refuserait tout le paquet."""
     rows = session.scalars(
         select(accounts.UserRow)
         .where(
@@ -164,7 +165,9 @@ def _contactable(session: Session) -> list[accounts.UserRow]:
     return [
         row
         for row in rows
-        if not accounts._user(row).premium and not row.email.endswith(f"@{accounts.GUEST_DOMAIN}")
+        if not accounts._user(row).premium
+        and not row.email.endswith(f"@{accounts.GUEST_DOMAIN}")
+        and mailer.deliverable(row.email)
     ]
 
 
