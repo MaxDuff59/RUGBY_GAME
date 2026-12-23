@@ -364,8 +364,9 @@ class Message:
     body: str  # paragraphes séparés par une ligne vide
     cta: str
     path: str  # où mène le bouton, dans l'interface
-    # Pour un mail illustré : le contenu, morceau par morceau, texte (`("text", texte)`) ou
-    # image (`("image", adresse sous le site, légende)`) ; sans lui, `body` seul.
+    # Pour un mail illustré : le contenu, morceau par morceau, texte (`("text", texte)`),
+    # HTML déjà prêt (`("html", html)`, la carte d'une affiche) ou image (`("image",
+    # adresse sous le site, légende)`) ; sans lui, `body` seul.
     parts: tuple = ()
 
 
@@ -393,7 +394,7 @@ def pronostic_message(fixtures: list[FixtureRow]) -> Message:
             f"{f.away_name} {away_win} %."
         )
         blocks.append(block)
-        parts.append(("text", block))
+        parts.append(("html", match_card_html(f, head, away_win)))
         for position, kind in enumerate(f.shots or []):
             caption = f"{SHOTS.get(kind, 'Capture')} · {f.home_name} – {f.away_name}"
             parts.append(("image", shot_path(f, position), caption))
@@ -472,7 +473,54 @@ def _image_html(url: str, caption: str) -> str:
     return (
         f'<img src="{html.escape(url)}" alt="{html.escape(caption)}" width="496" '
         f'style="display:block;width:100%;max-width:496px;height:auto;margin:0 0 16px;'
-        f'border:1px solid {mailing.LINE};border-radius:8px">'
+        f'border:2px solid {mailing.INK}">'
+    )
+
+
+def _team_row(name: str, score: int, ahead: bool) -> str:
+    """Une ligne du tableau d'affichage : le club, son score (en jaune s'il gagne)."""
+    m = mailing
+    back = m.YELLOW if ahead else m.BG
+    return (
+        f'<tr><td style="padding:10px 0 10px 16px;font-family:{m.DISPLAY};font-size:22px;'
+        f'font-weight:800;line-height:1.1;text-transform:uppercase;color:{m.INK}">'
+        f'{html.escape(name)}</td><td width="64" align="center" bgcolor="{back}" '
+        f'style="width:64px;background:{back};border-left:2px solid {m.INK};font-family:'
+        f'{m.DISPLAY};font-size:30px;font-weight:800;line-height:1;color:{m.INK}">{score}</td></tr>'
+    )
+
+
+def match_card_html(f: FixtureRow, head: str, away_win: int) -> str:
+    """La carte d'une affiche : le score simulé en tableau d'affichage, puis les chances de
+    chaque issue en barre (domicile en jaune, nul en gris, extérieur en noir)."""
+    m = mailing
+    chances = [(f.home_win, m.YELLOW), (f.draw, m.LINE), (away_win, m.INK)]
+    bar = "".join(
+        f'<td width="{share}%" bgcolor="{color}" style="width:{share}%;background:{color};'
+        'height:10px;font-size:0;line-height:0">&nbsp;</td>'
+        for share, color in chances
+        if share > 0
+    )
+    legend = " · ".join(
+        f'<span style="color:{m.INK};font-weight:600">{html.escape(label)} {share}&nbsp;%</span>'
+        for label, share in [(f.home_name, f.home_win), ("nul", f.draw), (f.away_name, away_win)]
+    )
+    return (
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        f'style="margin:0 0 20px;border:2px solid {m.INK};background:#ffffff">'
+        f'<tr><td colspan="2" bgcolor="{m.INK}" style="background:{m.INK};padding:8px 16px;'
+        f"font-family:{m.TEXT};font-size:11px;font-weight:600;letter-spacing:2px;"
+        f'text-transform:uppercase;color:{m.BG}">{html.escape(head)}</td></tr>'
+        f"{_team_row(f.home_name, f.home_score, f.home_score > f.away_score)}"
+        f'<tr><td colspan="2" style="border-top:2px solid {m.INK};font-size:0;line-height:0">'
+        "&nbsp;</td></tr>"
+        f"{_team_row(f.away_name, f.away_score, f.away_score > f.home_score)}"
+        f'<tr><td colspan="2" style="border-top:2px solid {m.INK};padding:14px 16px 16px;'
+        f'font-family:{m.TEXT};font-size:13px;line-height:1.5;color:{m.MUTED}">'
+        f'<div style="margin:0 0 8px">Sur {SIMULATIONS} simulations du moteur :</div>'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        f'style="border:1px solid {m.INK}"><tr>{bar}</tr></table>'
+        f'<div style="margin-top:8px">{legend}</div></td></tr></table>'
     )
 
 
@@ -482,6 +530,8 @@ def content_html(message: Message, site: str) -> str:
     return "".join(
         mailing.paragraphs_html(part[1])
         if part[0] == "text"
+        else part[1]
+        if part[0] == "html"
         else _image_html(f"{site}{part[1]}", part[2])
         for part in message.parts
     )
@@ -497,7 +547,9 @@ def to_mail(message: Message, recipient: accounts.UserRow, site: str) -> mailer.
     return mailer.Mail(
         to=recipient.email,
         subject=message.subject,
-        html=mailing.frame_html(content_html(message, site), message.cta, cta_url, unsubscribe),
+        html=mailing.frame_html(
+            content_html(message, site), message.cta, cta_url, unsubscribe, title=message.subject
+        ),
         text=text,
         headers={
             "List-Unsubscribe": f"<{unsubscribe}>",

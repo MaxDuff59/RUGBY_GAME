@@ -210,36 +210,72 @@ def paragraphs_html(text: str) -> str:
     )
 
 
-def _html(paragraphs: str, cta: str, cta_url: str, unsubscribe: str) -> str:
-    return frame_html(paragraphs_html(paragraphs), cta, cta_url, unsubscribe)
+def _html(title: str, paragraphs: str, cta: str, cta_url: str, unsubscribe: str) -> str:
+    return frame_html(paragraphs_html(paragraphs), cta, cta_url, unsubscribe, title=title)
 
 
-def frame_html(blocks: str, cta: str, cta_url: str, unsubscribe: str) -> str:
-    """Le mail complet autour d'un contenu déjà en HTML : en-tête, bouton, désinscription."""
-    button = ""
-    if cta:
-        button = (
-            f'<tr><td style="padding:8px 32px 32px"><a href="{html.escape(cta_url)}" '
-            f'style="display:inline-block;background:{ACCENT};color:#ffffff;padding:13px 22px;'
-            f'border-radius:6px;text-decoration:none;font-weight:600">{html.escape(cta)}</a>'
-            "</td></tr>"
-        )
+# La charte des vidéos du jeu (video/reseaux/src/theme.js) : titre en étiquettes jaunes sur
+# le vert du terrain, Barlow Condensed. Les messageries qui ignorent les polices web (Gmail)
+# prennent une police étroite du système ; celles qui ignorent l'ombre ou la rotation
+# (Gmail, Outlook) gardent l'étiquette droite, sans ombre.
+PITCH, YELLOW = "#2e4a38", "#ffd200"
+FONTS = (
+    "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800"
+    "&family=Instrument+Sans:wght@400;600&display=swap"
+)
+DISPLAY = "'Barlow Condensed','Arial Narrow','Roboto Condensed',Impact,sans-serif"
+TEXT = "'Instrument Sans','Helvetica Neue',Helvetica,Arial,sans-serif"
+
+
+def _title_html(title: str) -> str:
+    return (
+        f'<tr><td bgcolor="{PITCH}" style="background:{PITCH};padding:26px 32px 38px">'
+        f'<div style="font-family:{TEXT};font-size:11px;font-weight:600;letter-spacing:3px;'
+        f'text-transform:uppercase;color:{BG}">Rugby-Manager</div>'
+        f'<div style="margin-top:22px;font-family:{DISPLAY};font-size:38px;font-weight:800;'
+        f'line-height:1.32;text-transform:uppercase;color:{INK}">'
+        f'<span style="background:{YELLOW};color:{INK};padding:0 10px;'
+        "-webkit-box-decoration-break:clone;box-decoration-break:clone;"
+        f'box-shadow:4px 4px 0 {INK}">{html.escape(title)}</span></div></td></tr>'
+    )
+
+
+def _button_html(cta: str, cta_url: str) -> str:
+    return (
+        '<tr><td style="padding:8px 32px 36px">'
+        '<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+        f'<td bgcolor="{YELLOW}" style="background:{YELLOW};border:2px solid {INK};'
+        f'box-shadow:4px 4px 0 {INK}"><a href="{html.escape(cta_url)}" style="display:inline-block;'
+        f"padding:12px 24px;font-family:{DISPLAY};font-size:22px;font-weight:800;line-height:1;"
+        f'letter-spacing:0.5px;text-transform:uppercase;color:{INK};text-decoration:none">'
+        f"{html.escape(cta)}&nbsp;→</a></td></tr></table></td></tr>"
+    )
+
+
+def frame_html(blocks: str, cta: str, cta_url: str, unsubscribe: str, title: str = "") -> str:
+    """Le mail complet autour d'un contenu déjà en HTML : bandeau titre, bouton,
+    désinscription."""
+    head = _title_html(title) if title else ""
+    button = _button_html(cta, cta_url) if cta else ""
     return (
         '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1"></head>'
-        f'<body style="margin:0;background:{BG};font-family:Helvetica,Arial,sans-serif">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<meta name="color-scheme" content="light only">'
+        f'<link href="{html.escape(FONTS)}" rel="stylesheet"></head>'
+        f'<body style="margin:0;background:{BG};font-family:{TEXT}">'
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
         '<tr><td align="center" style="padding:32px 16px">'
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
-        f'style="max-width:560px;background:{SURFACE};border:1px solid {LINE};border-radius:10px">'
-        f'<tr><td style="padding:28px 32px 12px;font-size:12px;letter-spacing:2px;'
-        f'text-transform:uppercase;color:{MUTED};font-weight:600">Rugby Manager</td></tr>'
-        f'<tr><td style="padding:0 32px;color:{INK};font-size:16px;line-height:1.55">{blocks}'
-        f"</td></tr>{button}</table>"
-        f'<p style="max-width:560px;margin:16px auto 0;font-size:12px;line-height:1.5;'
-        f'color:{MUTED}">Tu reçois ce mail parce que tu as un compte sur Rugby Manager. '
-        f'<a href="{html.escape(unsubscribe)}" style="color:{MUTED}">Ne plus recevoir ces '
-        "mails</a></p></td></tr></table></body></html>"
+        f'style="max-width:560px;background:{SURFACE};border:2px solid {INK}">{head}'
+        f'<tr><td style="padding:30px 32px 8px;font-family:{TEXT};color:{INK};font-size:16px;'
+        f'line-height:1.55">{blocks}</td></tr>{button}'
+        f'<tr><td bgcolor="{INK}" style="background:{INK};padding:16px 32px;font-family:{TEXT};'
+        f'font-size:11px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:{BG}">'
+        "Rugby-Manager</td></tr></table>"
+        f'<p style="max-width:560px;margin:16px auto 0;font-family:{TEXT};font-size:12px;'
+        f'line-height:1.5;color:{MUTED}">Tu reçois ce mail parce que tu as un compte sur '
+        f'Rugby Manager. <a href="{html.escape(unsubscribe)}" style="color:{MUTED}">Ne plus '
+        "recevoir ces mails</a></p></td></tr></table></body></html>"
     )
 
 
@@ -266,10 +302,11 @@ def _mail(
     if message.cta:
         text += f"\n\n{message.cta} : {cta_url}"
     text += f"\n\n--\nNe plus recevoir ces mails : {unsubscribe}"
+    subject = _fill(message.subject, row).strip()
     return mailer.Mail(
         to=recipient.email,
-        subject=_fill(message.subject, row).strip(),
-        html=_html(body, message.cta, cta_url, unsubscribe),
+        subject=subject,
+        html=_html(subject, body, message.cta, cta_url, unsubscribe),
         text=text,
         headers={
             "List-Unsubscribe": f"<{unsubscribe}>",
